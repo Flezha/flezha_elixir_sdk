@@ -8,10 +8,7 @@ defmodule Agentdesk.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      {Flezha.SDK,
-       namespace: "agents",
-       relays: [Agentdesk.AgentRelay, Agentdesk.GatewayRelay],
-       transport: :uds}
+      {Flezha.SDK, namespace: "agents", relays: [Agentdesk.AgentRelay, Agentdesk.GatewayRelay]}
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one)

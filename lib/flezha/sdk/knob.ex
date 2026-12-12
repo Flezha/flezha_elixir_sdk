@@ -42,6 +42,7 @@ defmodule Flezha.SDK.Knob do
     {:sdk_control_call_ms, nil, :ms, 5_000},
     # How long `Flezha.SDK.Spawn.await/2` waits for the controller's answer.
     {:sdk_spawn_reply_ms, nil, :ms, 30_000},
+    {:transport, "FLEZHA_TRANSPORT", {:enum, [:uds, :quic]}, :uds},
     # Unset, the socket directory is the first rung of the ladder every runtime
     # walks, which `flz_transport` resolves.
     {:socket_files_path, "FLEZHA_SOCKET_FILES_PATH", :path, nil}

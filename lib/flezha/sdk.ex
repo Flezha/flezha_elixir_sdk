@@ -2,8 +2,9 @@ defmodule Flezha.SDK do
   @moduledoc """
   The Elixir runner SDK — the runner-as-handle surface over `flz_core`, the
   runtime every Flezha SDK runs on. A runner reaches its controller one way,
-  over UDS (`transport: :uds`, the default) or QUIC (`transport: :quic`),
-  wherever the controller runs: in this BEAM, on this machine or on another.
+  over UDS or QUIC, wherever the controller runs: in this BEAM, on this machine
+  or on another. The `transport:` option (`:uds` or `:quic`) chooses; without
+  it, `FLEZHA_TRANSPORT` does, and UDS when that is unset.
   A handle accumulates its declared factory set with no connection or process;
   `start/1` claims the process-wide runner slot (a named singleton) and
   connects; `run/1` is `start/1` then `await_termination/1`. Authoring and
@@ -16,7 +17,7 @@ defmodule Flezha.SDK do
   `namespace_secret:`, or set `FLEZHA_NAMESPACE_SECRET`.
   """
 
-  alias Flezha.SDK.{Declaration, Error, Native, Relay, Runner}
+  alias Flezha.SDK.{Declaration, Error, Knob, Native, Relay, Runner}
 
   @enforce_keys [:namespace]
   @derive {Inspect, except: [:namespace_secret]}
@@ -30,7 +31,7 @@ defmodule Flezha.SDK do
   @doc "Create a runner handle. No connection, no slot claim, no processes."
   @spec create_runner(String.t(), keyword()) :: result()
   def create_runner(namespace, opts \\ []) do
-    transport = Keyword.get(opts, :transport, :uds)
+    transport = Keyword.get_lazy(opts, :transport, fn -> Knob.get(:transport) end)
 
     cond do
       not (is_binary(namespace) and namespace != "") ->

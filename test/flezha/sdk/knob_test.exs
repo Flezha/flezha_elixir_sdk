@@ -75,4 +75,12 @@ defmodule Flezha.SDK.KnobTest do
   defp expect("true"), do: {:ok, true}
   defp expect("false"), do: {:ok, false}
   defp expect(value), do: {:ok, String.to_integer(value)}
+
+  test "a runner without the transport option takes FLEZHA_TRANSPORT" do
+    System.put_env("FLEZHA_TRANSPORT", "quic")
+    on_exit(fn -> System.delete_env("FLEZHA_TRANSPORT") end)
+
+    assert %Flezha.SDK{transport: :quic} = Flezha.SDK.create_runner("ns")
+    assert %Flezha.SDK{transport: :uds} = Flezha.SDK.create_runner("ns", transport: :uds)
+  end
 end
