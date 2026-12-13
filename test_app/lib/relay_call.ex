@@ -17,6 +17,9 @@ defmodule ElixirRunner.RelayCall do
       from a turn and reading the outcome as its next turn.
     * `call_orders_steps`: `call_orders` as a durable `:per_input` session, so
       `order_ask`'s channel ends only in the call.
+    * `call_router`: routes each `<relay>:<text>` turn to that relay's `in`,
+      which only a `call_pricing` relay may be; each outcome line ends with the
+      tools `Flezha.SDK.Ctx.callable/1` reads.
     * `orders`: the `relay_api` fixture, a described JSON entry `place`
       answering through `placed` and a text entry `audit` no output answers.
 
@@ -180,7 +183,55 @@ defmodule ElixirRunner.RelayCall do
     @behaviour Flezha.SDK.Relay
     import Flezha.SDK.ChannelBuilder
     def factory_id, do: "call_pricing"
-    def channels(c), do: c |> input("in", codec: :text) |> into(PricingQuote) |> output("quotes")
+
+    def channels(c) do
+      c
+      |> input("in", codec: :text, description: "Prices a request")
+      |> into(PricingQuote)
+      |> output("quotes")
+    end
+  end
+
+  defmodule RouterAsk do
+    @moduledoc false
+    use Flezha.SDK.Tasklet, name: "router_ask"
+
+    @impl true
+    def run(input, state, ctx) do
+      relay = ElixirRunner.RelayCall.session(input)
+      emit(ctx, %Flezha.SDK.Routed{relay: relay, channel: "in", value: input})
+      {:ok, state}
+    end
+  end
+
+  defmodule RouterAnswer do
+    @moduledoc false
+    use Flezha.SDK.Tasklet, name: "router_answer"
+
+    @impl true
+    def run(response, state, ctx) do
+      tools = ctx |> Flezha.SDK.Ctx.callable() |> Enum.map_join(",", & &1["name"])
+      emit(ctx, ElixirRunner.RelayCall.render(response) <> " tools=" <> tools)
+      {:ok, state}
+    end
+  end
+
+  defmodule RouterOp do
+    @moduledoc false
+    @behaviour Flezha.SDK.Relay
+    import Flezha.SDK.ChannelBuilder
+    alias ElixirRunner.RelayCall
+    def factory_id, do: "call_router"
+
+    def channels(c) do
+      c
+      |> input("in", codec: :text)
+      |> into(RouterAsk)
+      |> named("route")
+      |> call(only: ["call_pricing"], deadline_ms: RelayCall.deadline_ms())
+      |> into(RouterAnswer)
+      |> output("routed")
+    end
   end
 
   defmodule OrdersOp do
@@ -320,5 +371,14 @@ defmodule ElixirRunner.RelayCall do
   end
 
   def all,
-    do: [PricingOp, OrdersOp, AgentSteps, GatewayOp, ToolSessionSteps, OrdersSteps, ApiOrders]
+    do: [
+      PricingOp,
+      OrdersOp,
+      AgentSteps,
+      GatewayOp,
+      ToolSessionSteps,
+      OrdersSteps,
+      RouterOp,
+      ApiOrders
+    ]
 end

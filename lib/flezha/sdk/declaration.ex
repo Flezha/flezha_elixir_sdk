@@ -289,6 +289,7 @@ defmodule Flezha.SDK.Declaration do
       key: nil,
       sink: nil,
       call: nil,
+      routed?: false,
       keyed?: false
     }
 
@@ -319,6 +320,7 @@ defmodule Flezha.SDK.Declaration do
       case end_.target do
         "factory:" <> factory -> {nil, factory}
         "id:" <> target -> {target, nil}
+        "routed:" -> {nil, nil}
       end
 
     link =
@@ -326,6 +328,7 @@ defmodule Flezha.SDK.Declaration do
         link: "call",
         target: target,
         factory: factory,
+        only: end_.only,
         deadline_ms: end_.deadline_ms,
         create: end_.create,
         channel: end_.channel,
@@ -333,7 +336,7 @@ defmodule Flezha.SDK.Declaration do
         response: end_.response
       })
 
-    %{r | links: [link | r.links], call: serializer}
+    %{r | links: [link | r.links], call: serializer, routed?: end_.only != nil}
   end
 
   defp read_link({:branch, arms}, r, _index_of),

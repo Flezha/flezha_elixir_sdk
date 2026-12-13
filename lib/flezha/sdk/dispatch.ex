@@ -12,7 +12,7 @@ defmodule Flezha.SDK.Dispatch do
   # State snapshots, change bodies and payloads between two tasklets are Erlang
   # terms (format id `7`), read back with `:safe`.
 
-  alias Flezha.SDK.{Ctx, Declaration, Error, Native, Tasklet, TimerFiring}
+  alias Flezha.SDK.{Ctx, Declaration, Error, Native, Routed, Tasklet, TimerFiring}
 
   @typedoc "What a worker answers activations with: the core and the Cell table."
   @type env :: %{core: reference(), cells: :ets.tid()}
@@ -256,6 +256,7 @@ defmodule Flezha.SDK.Dispatch do
         keyed_sink?: keyed?,
         part_encode: part_encode,
         core: at.env.core,
+        factory: class.factory_id,
         token: act.token,
         item: index,
         offset: Map.get(item, :consumed_offset),
@@ -456,14 +457,29 @@ defmodule Flezha.SDK.Dispatch do
 
   defp calls(%{call: call} = channel, value, meta) do
     for request <- transform(value, call.transforms) do
-      %{
-        target: :plugin,
-        plugin_channel: channel.name,
-        key: call.key && to_string(call.key.(request)),
-        metadata: meta,
-        payload: call.call.(request)
-      }
+      call_output(call, channel.name, request, meta)
     end
+  end
+
+  # A routed request carries its route under the keys the core stamps a
+  # routed end's target from.
+  defp call_output(%{routed?: true} = call, name, %Routed{} = routed, meta) do
+    route = [{"flz.call", routed.relay}, {"flz.call_channel", routed.channel}]
+
+    %{
+      call_output(%{call | routed?: false, key: nil}, name, routed.value, meta ++ route)
+      | key: routed.key
+    }
+  end
+
+  defp call_output(call, name, request, meta) do
+    %{
+      target: :plugin,
+      plugin_channel: name,
+      key: call.key && to_string(call.key.(request)),
+      metadata: meta,
+      payload: call.call.(request)
+    }
   end
 
   defp plugin(%{sink: nil}, _value, _key, _meta), do: []

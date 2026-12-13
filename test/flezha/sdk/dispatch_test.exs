@@ -100,6 +100,30 @@ defmodule Flezha.SDK.DispatchTest do
         |> into(Stamp)
   end
 
+  defmodule Route do
+    use Flezha.SDK.Tasklet, name: "route"
+
+    @impl true
+    def run(input, state, ctx) do
+      emit(ctx, %Flezha.SDK.Routed{relay: input, channel: "quote", value: input, key: "eu"})
+      {:ok, state}
+    end
+  end
+
+  # A flow relay whose `route` channel is a routed end listing `pricing`.
+  defmodule Routing do
+    use Flezha.SDK.Relay, factory_id: "dispatch_routing"
+
+    @impl true
+    def channels(c),
+      do:
+        c
+        |> input("in", codec: :text)
+        |> into(Route)
+        |> call(only: ["pricing"], deadline_ms: 1_000)
+        |> into(Stamp)
+  end
+
   defmodule Shown do
     use Flezha.SDK.Tasklet, name: "shown"
 
@@ -154,6 +178,7 @@ defmodule Flezha.SDK.DispatchTest do
     :ok = Dispatch.register(class)
     :ok = Dispatch.declare(core, Staged)
     :ok = Dispatch.declare(core, Calling)
+    :ok = Dispatch.declare(core, Routing)
     :ok = Dispatch.declare(core, Coded)
     :ok = Dispatch.declare(core, Forms)
     on_exit(fn -> Native.context_free(core) end)
@@ -297,6 +322,17 @@ defmodule Flezha.SDK.DispatchTest do
 
     assert %{effects: [%{verdict: :ok, outputs: [%{target: :plugin, plugin_channel: "ask"}]}]} =
              Dispatch.answer(act, env)
+  end
+
+  test "a routed request leaves for the relay and channel its Routed names", %{env: env} do
+    act = activation(:work, %{factory: "dispatch_routing", cell_key: nil, items: [input("eu-1")]})
+    assert %{effects: [%{verdict: :ok, outputs: [request]}]} = Dispatch.answer(act, env)
+    assert {request.key, request.payload} == {"eu", "eu-1"}
+
+    assert Enum.take(request.metadata, -2) == [
+             {"flz.call", "eu-1"},
+             {"flz.call_channel", "quote"}
+           ]
   end
 
   # The consumer applies its edge to what the core marks untransformed only,

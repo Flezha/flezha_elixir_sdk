@@ -1090,6 +1090,11 @@
         {"tag": "factory_mismatch", "args": ["namespace", "relay", "factory", "actual"]}
       ]
     },
+    "relay.not_allowed": {
+      "class": "denied",
+      "message": "'{target}' is outside what this routed call may reach, the factories {only}",
+      "details": ["target", "only"]
+    },
     "relay.factory_not_steps": {
       "class": "invalid",
       "message": "factory '{factory}' is a flow relay, and only a steps one can be spawned or scheduled",
@@ -3218,6 +3223,11 @@
       "class": "invalid",
       "message": "channel '{channel}' calls another relay and its Response channel '{response}' feeds no tasklet, so every outcome would be journaled and read by nobody; wire the Response channel into a tasklet, or forward with relay_forward when no outcome is wanted",
       "details": ["channel", "response"]
+    },
+    "topology.routed_call_without_factories": {
+      "class": "invalid",
+      "message": "channel '{channel}' ends in a routed call that lists {count} factories; a routed call lists between 1 and 32 factories it may reach",
+      "details": ["channel", "count"]
     },
     "topology.call_without_key": {
       "class": "invalid",

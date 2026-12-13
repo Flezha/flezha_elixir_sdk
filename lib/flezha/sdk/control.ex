@@ -111,8 +111,13 @@ defmodule Flezha.SDK.Control do
   """
   @spec call(runner(), String.t(), [term()]) :: {:ok, term()} | {:error, Error.t()}
   def call(runner, verb, args) when is_binary(verb) and is_list(args) do
-    with {:ok, core} <- Flezha.SDK.core(runner),
-         json when is_binary(json) <-
+    with {:ok, core} <- Flezha.SDK.core(runner), do: call_core(core, verb, args)
+  end
+
+  @doc false
+  @spec call_core(reference(), String.t(), [term()]) :: {:ok, term()} | {:error, Error.t()}
+  def call_core(core, verb, args) do
+    with json when is_binary(json) <-
            Native.answered(Native.admin_call(core, verb, Jason.encode!(args))),
          do: decoded(json, verb)
   end

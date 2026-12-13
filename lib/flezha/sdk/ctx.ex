@@ -32,7 +32,7 @@ defmodule Flezha.SDK.Ctx do
   from another process is refused.
   """
 
-  alias Flezha.SDK.{Error, Native, Spawn, TimerFiring}
+  alias Flezha.SDK.{Control, Error, Native, Spawn, TimerFiring}
 
   @enforce_keys [:module, :cell_key, :now_ms, :ref]
   defstruct [
@@ -42,6 +42,7 @@ defmodule Flezha.SDK.Ctx do
     :ref,
     :channel,
     :core,
+    :factory,
     :token,
     :owner,
     :offset,
@@ -81,6 +82,7 @@ defmodule Flezha.SDK.Ctx do
       ref: make_ref(),
       channel: Keyword.get(opts, :channel),
       core: Keyword.get(opts, :core),
+      factory: Keyword.get(opts, :factory, ""),
       token: Keyword.get(opts, :token),
       owner: self(),
       offset: Keyword.get(opts, :offset),
@@ -176,6 +178,22 @@ defmodule Flezha.SDK.Ctx do
   @doc "Whether this invocation replays an input the Cell already ran."
   @spec replay(t()) :: boolean()
   def replay(%__MODULE__{replay?: replay?}), do: replay?
+
+  @doc """
+  The channels this relay's routed call ends may reach, as `tools/list` on the
+  controller's MCP endpoint gives them (`"name"`, `"description"`,
+  `"inputSchema"`), each with its `"factory"`, `"channel"` and the
+  `"argument"` holding the request value. Read from the runner's copy, which
+  the controller keeps current, so it never waits; empty for a relay with no
+  routed end.
+  """
+  @spec callable(t()) :: [map()]
+  def callable(%__MODULE__{core: core, factory: factory}) do
+    case Control.call_core(core, "Relay.callable", [factory]) do
+      {:ok, entries} -> entries
+      {:error, _} -> []
+    end
+  end
 
   @doc """
   Request spawn-or-deliver of a steps instance of `factory_id` in this

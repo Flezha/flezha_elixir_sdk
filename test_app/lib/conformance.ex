@@ -468,6 +468,12 @@ defmodule ElixirRunner.Conformance do
         "call_deadline" ->
           ChannelBuilder.call(stream, "pricing", deadline_ms: integer(argument))
 
+        "call_routed" ->
+          ChannelBuilder.call(stream,
+            only: String.split(argument, ",", trim: true),
+            deadline_ms: 500
+          )
+
         call when call in ["call", "call_unread"] ->
           ChannelBuilder.call(stream, argument, deadline_ms: 500)
       end

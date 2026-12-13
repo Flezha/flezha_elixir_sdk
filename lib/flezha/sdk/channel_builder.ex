@@ -267,6 +267,11 @@ defmodule Flezha.SDK.ChannelBuilder do
   channel whose output answers (its first output for the request when
   unset).
 
+  With `only:` and no target the end is routed: each value is a
+  `%Flezha.SDK.Routed{}` naming its own relay and entry channel, an instance
+  of one of the factories listed (at most 32). A routed call starts no
+  instance.
+
   Answers a handle on the Response channel, the entry channel
   `<channel>.response`, whose values are `%Flezha.SDK.Response{}`: the answer
   read by `decode:` as `input_with/3`'s parser reads (the raw bytes by
@@ -276,6 +281,7 @@ defmodule Flezha.SDK.ChannelBuilder do
 
       turns |> call("pricing", deadline_ms: 300) |> into(Price)
       turns |> key_by(& &1.session) |> call(factory: "agent", deadline_ms: 60_000, create: false)
+      quotes |> call(only: ["pricing"], deadline_ms: 300)
   """
   @spec call(Stream.t(), String.t() | nil, keyword()) :: Stream.t()
   def call(stream, target \\ nil, opts)
@@ -290,18 +296,29 @@ defmodule Flezha.SDK.ChannelBuilder do
     input_with(%__MODULE__{ref: ref}, name, &Response.decode(&1, decode))
   end
 
-  # The end as the wire names its callee: `id:<target>` or `factory:<factory>`.
+  # The end as the wire names its callee: `id:<target>`, `factory:<factory>`
+  # or `routed:`, each value naming its own.
   defp call_end(target, opts, response) do
-    {factory, deadline_ms} = {opts[:factory], Keyword.fetch!(opts, :deadline_ms)}
+    {factory, only, deadline_ms} =
+      {opts[:factory], opts[:only], Keyword.fetch!(opts, :deadline_ms)}
 
-    unless is_binary(target) != is_binary(factory) and is_integer(deadline_ms) and
-             deadline_ms >= 0,
-           do: raise(ArgumentError, "call takes one target or factory: and deadline_ms: >= 0")
+    unless Enum.count([target, factory, only], &(&1 != nil)) == 1 and
+             (only == nil or is_list(only)) and is_integer(deadline_ms) and deadline_ms >= 0,
+           do:
+             raise(
+               ArgumentError,
+               "call takes one target, factory: or only: and deadline_ms: >= 0"
+             )
 
     %{
-      target: if(factory, do: "factory:" <> factory, else: "id:" <> target),
-      factory?: factory != nil,
-      create: Keyword.get(opts, :create, true),
+      target:
+        cond do
+          factory -> "factory:" <> factory
+          only -> "routed:"
+          true -> "id:" <> target
+        end,
+      only: only,
+      create: only == nil and Keyword.get(opts, :create, true),
       deadline_ms: deadline_ms,
       channel: opts[:channel],
       answer_channel: opts[:answer_channel],

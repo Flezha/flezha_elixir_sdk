@@ -2,11 +2,12 @@ defmodule Flezha.SDK.ResponseTest do
   @moduledoc """
   `Flezha.SDK.Response.decode/2` over the core's decoder: an answer read
   through the call's `decode:`, the contract set's timeout case, and a payload
-  that is no envelope.
+  that is no envelope; and `Flezha.SDK.Routed.from_tool/3`, the request a
+  model's tool call names.
   """
   use ExUnit.Case, async: true
 
-  alias Flezha.SDK.{Contract, Error, Response}
+  alias Flezha.SDK.{Contract, Error, Response, Routed}
 
   test "an answer goes through the call's decode" do
     payload =
@@ -39,6 +40,38 @@ defmodule Flezha.SDK.ResponseTest do
     assert {response.request, response.target, response.created, code} ==
              {Base.decode64!(expect["request"]), expect["target"], expect["created"],
               expect["error_code"]}
+  end
+
+  test "a tool call splits into relay, key and value; an unlisted name is refused" do
+    callable = [
+      %{
+        "name" => "pricing_quote",
+        "factory" => "pricing",
+        "channel" => "quote",
+        "argument" => nil
+      },
+      %{
+        "name" => "pricing_note",
+        "factory" => "pricing",
+        "channel" => "note",
+        "argument" => "text"
+      }
+    ]
+
+    args = %{"relay" => "pricing-eu", "key" => "eu", "pair" => "EURUSD"}
+
+    assert {:ok, %Routed{relay: "pricing-eu", channel: "quote", key: "eu", value: value}} =
+             Routed.from_tool(callable, "pricing_quote", args)
+
+    assert value == %{"pair" => "EURUSD"}
+
+    assert {:ok, %Routed{relay: "pricing-us", channel: "note", key: nil, value: "hi"}} =
+             Routed.from_tool(callable, "pricing_note", %{"relay" => "pricing-us", "text" => "hi"})
+
+    assert {:error, %Error{code: "relay.not_allowed", details: details}} =
+             Routed.from_tool(callable, "orders_take", %{})
+
+    assert details == %{"target" => "orders_take", "only" => "pricing"}
   end
 
   test "a payload that is no envelope is the core's malformed response" do
