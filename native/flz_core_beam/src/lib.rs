@@ -366,9 +366,11 @@ fn effect_end<'a>(
     core: ResourceArc<Core>,
     token: u64,
     item: u32,
+    name: String,
     payload: Binary,
 ) -> NifResult<Term<'a>> {
-    match veneer::effect_end(core.enter()?.ctx(), token, item, payload.as_slice())
+    let name = c("effect name", &name)?;
+    match veneer::effect_end(core.enter()?.ctx(), token, item, &name, payload.as_slice())
         .map_err(refused)?
     {
         Some(first) => Ok(bin(env, &first)),
@@ -377,8 +379,9 @@ fn effect_end<'a>(
 }
 
 #[rustler::nif]
-fn effect_release(core: ResourceArc<Core>, token: u64, item: u32) -> NifResult<Atom> {
-    veneer::effect_release(core.enter()?.ctx(), token, item);
+fn effect_release(core: ResourceArc<Core>, token: u64, item: u32, name: String) -> NifResult<Atom> {
+    let name = c("effect name", &name)?;
+    veneer::effect_release(core.enter()?.ctx(), token, item, &name);
     Ok(atoms::ok())
 }
 

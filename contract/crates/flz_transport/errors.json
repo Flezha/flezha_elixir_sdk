@@ -718,8 +718,8 @@
     },
     "effect.nested": {
       "class": "invalid",
-      "message": "effect {name} was called inside the function of another effect",
-      "hint": "call ctx.effect once for the whole outside call, or one after the other",
+      "message": "effect {name} cannot start: a call of that name is still running, or that name already ran beside another call in this invocation",
+      "hint": "give each call that runs beside another, or inside another call's function, a name of its own",
       "details": ["name"]
     },
     "effect.not_recorded": {

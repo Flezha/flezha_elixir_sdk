@@ -78,8 +78,24 @@ defmodule Flezha.SDK.LocalTest do
         end
 
       {:ok, after_it} = effect(ctx, "after", fn -> "ran" end)
-      emit(ctx, "#{thrown} #{after_it}")
+      {owner, ref} = {self(), make_ref()}
+      tool = Task.async(fn -> effect(ctx, "tool", fn -> meet(owner, ref) end) end)
+      {:ok, model} = effect(ctx, "model", fn -> meet(tool.pid, ref) end)
+      {:ok, tool} = Task.await(tool)
+      {:error, {:non_retryable, again}} = effect(ctx, "model", fn -> "again" end)
+      emit(ctx, "#{thrown} #{after_it} #{model} #{tool} #{again.code}")
       {:ok, state}
+    end
+
+    # Each call waits for the other, so the two run side by side.
+    defp meet(other, ref) do
+      send(other, {ref, :met})
+
+      receive do
+        {^ref, :met} -> "met"
+      after
+        10_000 -> "alone"
+      end
     end
   end
 
@@ -504,13 +520,13 @@ defmodule Flezha.SDK.LocalTest do
     assert is_pid(start_local(WordCount))
   end
 
-  test "an effect that throws is released, so the next one in the invocation runs" do
+  test "a thrown effect is released, calls run side by side, and a name used beside another is refused" do
     run = start_local(EffectorOp)
     collect(run, "out")
 
     :ok = Local.feed(run, "in", "x")
     assert :ok = Local.run_until_idle(run, 5_000)
-    assert payloads() == ["caught ran"]
+    assert payloads() == ["caught ran met met effect.nested"]
   end
 
   test "a run whose pool died still frees the core for the next run" do

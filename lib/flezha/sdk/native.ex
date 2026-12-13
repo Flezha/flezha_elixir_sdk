@@ -167,8 +167,8 @@ defmodule Flezha.SDK.Native do
   def spawn_result(_core, _handle, _timeout_ms), do: :erlang.nif_error(:not_loaded)
   def part(_core, _token, _item, _payload), do: :erlang.nif_error(:not_loaded)
   def effect_begin(_core, _token, _item, _name), do: :erlang.nif_error(:not_loaded)
-  def effect_end(_core, _token, _item, _payload), do: :erlang.nif_error(:not_loaded)
-  def effect_release(_core, _token, _item), do: :erlang.nif_error(:not_loaded)
+  def effect_end(_core, _token, _item, _name, _payload), do: :erlang.nif_error(:not_loaded)
+  def effect_release(_core, _token, _item, _name), do: :erlang.nif_error(:not_loaded)
   def admin_call(_core, _verb, _args), do: :erlang.nif_error(:not_loaded)
 
   def send_message(_core, _relay, _channel, _message, _msg_id, _key, _local),

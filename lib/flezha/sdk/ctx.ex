@@ -211,7 +211,10 @@ defmodule Flezha.SDK.Ctx do
   it takes one.
 
   `name` names the call: a non-empty string of at most 255 bytes, counted per
-  invocation. One call runs at a time; a concurrent one is refused. The result
+  invocation. Calls may run side by side, from `Task`s of this invocation; a
+  name still running, or one that already ran beside another call, is refused,
+  so name each call that runs beside another once. Wait for every call before
+  returning: one still running then is not kept. The result
   is encoded as `spawn_steps/4` encodes its payload and read back as JSON, else
   as the binary; `codec`, an `{encode, decode}` pair of one-argument
   functions, replaces both.
@@ -228,41 +231,36 @@ defmodule Flezha.SDK.Ctx do
   def effect(%__MODULE__{} = ctx, name, fun, codec \\ nil) when is_function(fun, 0) do
     {encode, decode} = codec || {&plain_payload/1, &plain_value/1}
 
-    cond do
-      not is_binary(name) ->
-        effect_refused(Error.new("effect.bad_name", name: inspect(name)))
-
-      self() != ctx.owner ->
-        effect_refused(Error.new("effect.outside_invocation", name: name))
-
-      true ->
-        case Native.answered(Native.effect_begin(ctx.core, ctx.token, ctx.item, name)) do
-          {:kept, kept} -> {:ok, decode.(kept)}
-          :run -> run_effect(ctx, fun, encode, decode, true)
-          :unrecorded -> run_effect(ctx, fun, encode, decode, false)
-          {:error, error} -> effect_refused(error)
-        end
+    if is_binary(name) do
+      case Native.answered(Native.effect_begin(ctx.core, ctx.token, ctx.item, name)) do
+        {:kept, kept} -> {:ok, decode.(kept)}
+        :run -> run_effect(ctx, name, fun, encode, decode, true)
+        :unrecorded -> run_effect(ctx, name, fun, encode, decode, false)
+        {:error, error} -> effect_refused(error)
+      end
+    else
+      effect_refused(Error.new("effect.bad_name", name: inspect(name)))
     end
   end
 
-  defp run_effect(ctx, fun, encode, decode, keep?) do
+  defp run_effect(ctx, name, fun, encode, decode, keep?) do
     encoded =
       try do
         encode.(fun.())
       catch
         kind, reason ->
-          Native.effect_release(ctx.core, ctx.token, ctx.item)
+          Native.effect_release(ctx.core, ctx.token, ctx.item, name)
           :erlang.raise(kind, reason, __STACKTRACE__)
       end
 
     if keep? do
-      case Native.answered(Native.effect_end(ctx.core, ctx.token, ctx.item, encoded)) do
+      case Native.answered(Native.effect_end(ctx.core, ctx.token, ctx.item, name, encoded)) do
         nil -> {:ok, decode.(encoded)}
         first when is_binary(first) -> {:ok, decode.(first)}
         {:error, error} -> effect_refused(error)
       end
     else
-      Native.effect_release(ctx.core, ctx.token, ctx.item)
+      Native.effect_release(ctx.core, ctx.token, ctx.item, name)
       {:ok, decode.(encoded)}
     end
   end

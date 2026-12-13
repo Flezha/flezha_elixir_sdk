@@ -188,20 +188,28 @@ defmodule ElixirRunner.Steps do
     end
   end
 
-  # `effect_block_steps`: the one tasklet calls an outside function through
-  # `effect/3`, then blocks until released. The input names a file the
-  # function appends one line to per run, so a SIGKILL after the effect and a
-  # resume on a released runner shows whether the function ran again.
+  # `effect_block_steps`: the one tasklet makes two outside calls side by side
+  # through `effect/3`, the second blocking in its function until released.
+  # The input names a file each function appends one line to per run, so a
+  # SIGKILL after the first was kept and a resume on a released runner shows
+  # whether either ran again.
   defmodule EffectBlock do
     @moduledoc false
     use Flezha.SDK.Tasklet, name: "effect_block"
 
     @impl true
     def run(path, state, ctx) do
-      with {:ok, _answer} <- effect(ctx, "model", fn -> count_run(path) end) do
-        Gate.block_until_released()
-        {:ok, state}
-      end
+      search =
+        Task.async(fn ->
+          effect(ctx, "search", fn ->
+            Gate.block_until_released()
+            count_run(path)
+          end)
+        end)
+
+      with {:ok, _answer} <- effect(ctx, "model", fn -> count_run(path) end),
+           {:ok, _answer} <- Task.await(search, :infinity),
+           do: {:ok, state}
     end
 
     @doc false
