@@ -5,6 +5,9 @@ time and relays that declare how those tasklets are connected; a Flezha
 controller places them, keeps their state durable, retries failures and moves
 work when a host goes away.
 
+[Flezha](https://github.com/flezha/flezha) runs many lightweight, composable workers, called relays,
+in one distributed, durable runtime.
+
 **Support tier:**
 [tier 1](https://github.com/flezha/flezha/blob/main/docs/public/publishing/maturity.md#sdk-elixir),
 run by the maintainer in a live deployment, passes the full conformance run in CI and is
