@@ -17,7 +17,7 @@ permanently supported.
 
 ```elixir
 def deps do
-  [{:flezha_sdk, "~> 0.1.1"}]
+  [{:flezha_sdk, "~> 0.2.0"}]
 end
 ```
 
